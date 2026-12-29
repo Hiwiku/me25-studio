@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+export ME25_DATA_DIR="${ME25_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/me25-studio}"
+cd /usr/share/me25-studio
+exec python3 launch.py "$@"

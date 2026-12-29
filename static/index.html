@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ME-25 Studio — редактор и библиотека патчей BOSS ME-25</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/console.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6.5" y="3.5" width="11" height="17" rx="3.2" fill="currentColor" stroke="none" opacity=".18"/>
+            <circle cx="12" cy="8" r="1.2" fill="currentColor" stroke="none"/>
+            <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>
+            <circle cx="12" cy="16" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">ME-25 Studio</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Разделы">
+        <button class="nav-item" data-view="editor" title="Редактор">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/><path d="M4 12h5M13 12h7"/><circle cx="11" cy="12" r="2"/></svg>
+          <span class="nav-label">Редактор</span>
+        </button>
+        <button class="nav-item" data-view="patches" title="Патчи педали">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg>
+          <span class="nav-label">Патчи</span>
+          <span class="count" id="navCountSlots">—</span>
+        </button>
+        <button class="nav-item" data-view="library" title="Библиотека">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H9v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M9 4h5.5A1.5 1.5 0 0 1 16 5.5V20l-3.5-2.2L9 20z"/><path d="M18.5 6.5l1.8 12.2a1.5 1.5 0 0 1-1.2 1.7l-1.6.2"/></svg>
+          <span class="nav-label">Библиотека</span>
+          <span class="count" id="navCountLibrary">—</span>
+        </button>
+        <button class="nav-item" data-view="backups" title="Бэкапы и снимки">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l8 3.2v5.4c0 4.4-3.2 7.7-8 8.9-4.8-1.2-8-4.5-8-8.9V6.7z"/><path d="M9 12.2l2.1 2.1L15.2 10"/></svg>
+          <span class="nav-label">Бэкапы</span>
+          <span class="count" id="navCountSnaps">—</span>
+        </button>
+        <button class="nav-item" data-view="log" title="Журнал SysEx">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z"/><path d="M8 9l2.6 2.5L8 14M12.5 14h4"/></svg>
+          <span class="nav-label">Журнал</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="device-card" id="deviceCard">
+          <div class="device-top">
+            <span class="dot" id="deviceDot"></span>
+            <span class="device-name" id="deviceName">Поиск педали…</span>
+          </div>
+          <div class="device-meta" id="deviceMeta">—</div>
+          <div class="device-counts" id="deviceCounts"></div>
+          <button class="btn sm ghost" id="btnReconnect" style="width:100%;margin-top:10px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.4L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.4L20 16"/><path d="M20 20v-4h-4"/></svg>
+            Переподключить
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="view" id="view-editor" data-view="editor"></section>
+      <section class="view" id="view-patches" data-view="patches" hidden></section>
+      <section class="view" id="view-library" data-view="library" hidden></section>
+      <section class="view" id="view-backups" data-view="backups" hidden></section>
+      <section class="view" id="view-log" data-view="log" hidden></section>
+    </main>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="modalRoot"></div>
+  <input type="file" id="fileImport" accept=".syx,.m2l,.json,application/octet-stream,application/json" hidden>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
