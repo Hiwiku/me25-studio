@@ -1,0 +1,25 @@
+name: Desktop packages
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: python3 packaging/build.py
+      - run: |
+          dpkg-deb --info dist/*.deb
+          unzip -tq dist/*.zip
+          tar tf dist/*.zst
+          cd dist
+          sha256sum * > SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --prerelease \
+            --title "ME-25 Studio $GITHUB_REF_NAME — desktop preview" \
+            --notes "Arch Linux, Debian 13 and experimental Windows x64. Russian UI. Back up your patches before writing. Windows MIDI and persistent writes still need hardware testing."
