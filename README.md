@@ -1,5 +1,11 @@
 # ME-25 Studio
 
+**Android preview** · [Русский](README.ru.md) · [Desktop](https://github.com/Hiwiku/me25-studio/tree/main)
+
+This branch adds a standalone Android 8+ USB Host editor. No server, network permission or computer is required. Power the ME-25 separately, use a USB OTG data adapter, tap **USB**, grant access and read **Читать TEMP**. Lower the monitoring volume before previewing. Verify TEMP operation on your device before using persistent writes. This is a hardware-untested debug build. Local backups are private to the app and removed on uninstall. Keep an independent desktop snapshot.
+
+Run `bash android/check.sh` to compare MIDI frames with the desktop implementation. Build `dist/me25-debug.apk` with `bash android/build.sh` on Linux using JDK 17, Python 3.10+ and `ANDROID_HOME` containing SDK Platform 35 and Build Tools 35.0.0. The debug signing key stays under `~/.android/`. CI artifacts are signed with disposable keys and cannot update a local installation. See below for the desktop version.
+
 [Русский](README.ru.md) · [Android branch](https://github.com/Hiwiku/me25-studio/tree/android)
 
 ME-25 Studio is an independent patch editor and librarian for the BOSS ME-25 guitar processor. The desktop app runs a local FastAPI server and opens a Russian-language editor in your browser. It sends MIDI SysEx over USB; guitar audio stays on the pedal.
