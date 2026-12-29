@@ -28,7 +28,11 @@ public final class Studio extends Activity {
     Switch live;
     byte[] raw;
     boolean busy,connected;
-    int selected;
+    boolean demo;
+    android.graphics.drawable.GradientDrawable surface(int color,int edge){
+        android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();
+        g.setColor(color);g.setCornerRadius(dp(10));g.setStroke(dp(1),edge);return g;
+    }
     final Runnable preview=()->send(Protocol.TEMP);
 
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -50,7 +54,11 @@ public final class Studio extends Activity {
         Button b=new Button(this);
         b.setText(title); b.setAllCaps(false); b.setTextSize(14); b.setTextColor(PAPER);
         b.setMinHeight(dp(48)); b.setOnClickListener(v->run.run());
-        parent.addView(b,new LinearLayout.LayoutParams(0,-2,1));
+        b.setPadding(dp(4),dp(5),dp(4),dp(5));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x33ffffff),surface(0xff24282c,0xff34393e),null));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
+        p.setMargins(dp(3),dp(3),dp(3),dp(3));parent.addView(b,p);
         return b;
     }
     void note(String message){status.setText(message);}
@@ -69,6 +77,7 @@ public final class Studio extends Activity {
         return data==null?null:Base64.decode(data,Base64.NO_WRAP);
     }
     void save(){
+        if(demo)return;
         store.edit().putString("draft",encode(raw)).apply();
     }
     void change(int address,int value){
@@ -78,6 +87,7 @@ public final class Studio extends Activity {
         if(live.isChecked())handler.postDelayed(preview,220);
     }
     void load(byte[] bytes){
+        demo=false;
         handler.removeCallbacks(preview);
         live.setChecked(false);
         raw=bytes;
@@ -144,13 +154,14 @@ public final class Studio extends Activity {
         perform("Читаю патч…",()->{
             byte[] data=pedal.read(slot);
             return ()->{
-                if(raw!=null)store.edit().putString("Предыдущий черновик",encode(raw)).apply();
+                if(!demo && raw!=null)store.edit().putString("Предыдущий черновик",encode(raw)).apply();
                 load(data);
                 note("Загружен "+name(data)+" · Live выключен");
             };
         });
     }
     void send(int slot){
+        if(demo){note("Демо · прочитай TEMP для работы с педалью");return;}
         if(raw==null){note("Сначала прочитай патч");return;}
         if(!connected){note("Сначала подключи ME-25");live.setChecked(false);return;}
         if(busy){
@@ -174,6 +185,7 @@ public final class Studio extends Activity {
         return schema.optJSONArray("banks").optJSONObject(i/10).optString("name")+" / "+(i%10+1);
     }
     void slots(boolean write){
+        if(write && demo){note("Демо · запись отключена");return;}
         if(write && raw==null){note("Сначала прочитай патч");return;}
         live.setChecked(false);
         String[] names=new String[write?60:120];
@@ -193,11 +205,12 @@ public final class Studio extends Activity {
             .setItems(keys.toArray(new String[0]),(dialog,i)->{
                 if(busy)return;
                 byte[] copy=get(keys.get(i));
-                if(raw!=null)store.edit().putString("Предыдущий черновик",encode(raw)).apply();
+                if(!demo && raw!=null)store.edit().putString("Предыдущий черновик",encode(raw)).apply();
                 load(copy); note("Открыт локально · "+name(copy));
             }).show();
     }
     void localSave(){
+        if(demo){note("Демо · сначала прочитай настоящий патч");return;}
         if(raw==null){note("Сначала прочитай патч");return;}
         EditText field=new EditText(this);
         field.setText(name(raw));field.selectAll();
@@ -259,34 +272,45 @@ public final class Studio extends Activity {
     }
     void render(){
         editor.removeAllViews();
-        if(raw==null){
-            text(editor,"Подключи ME-25 через USB OTG",22,PAPER);
-            text(editor,"Включи питание процессора, нажми «USB» и разреши доступ. «Читать TEMP» откроет текущий звук. Перед прослушиванием убавь громкость.",16,DIM);
-            return;
-        }
-        text(editor,name(raw),24,PAPER);
+        text(editor,demo?"Демо · без записи":name(raw),24,PAPER).setTypeface(Typeface.DEFAULT_BOLD);
+        if(demo)text(editor,"Подключи ME-25 через OTG, нажми USB и выбери «Читать TEMP». Пока можно покрутить ручки.",14,DIM);
         JSONArray fx=schema.optJSONArray("effects");
-        for(int i=0;i<=fx.length();i+=2){
-            LinearLayout row=group(editor,true);
-            for(int j=i;j<Math.min(i+2,fx.length()+1);j++){
-                int idx=j;
-                JSONObject block=fx.optJSONObject(j);
-                String label=block==null?"Общие":block.optString("title");
-                Button b=action(row,label,()->{selected=idx;render();});
-                if(block!=null && raw[block.optInt("on_addr")]!=0)b.setTextColor(Color.parseColor(block.optString("accent")));
-                if(selected==j){b.setSelected(true);b.setBackgroundColor(0xff3a4248);}
-            }
-        }
-        JSONObject block=fx.optJSONObject(selected);
+        LinearLayout rack=editor;
+        LinearLayout chain=group(rack,true);
+        for(int index=0;index<=fx.length();index++){
+        JSONObject block=fx.optJSONObject(index);
+        editor=group(rack,false);
+        editor.setBackground(surface(0xff1b1e21,0xff303438));
+        editor.setPadding(dp(10),dp(6),dp(10),dp(12));
+        ((LinearLayout.LayoutParams)editor.getLayoutParams()).topMargin=dp(12);
         if(block==null){
             JSONObject perf=schema.optJSONObject("performance");
             JSONArray switches=perf.optJSONArray("toggles");
             for(int i=0;i<switches.length();i++){
                 JSONObject s=switches.optJSONObject(i);toggle(editor,s.optString("label"),s.optInt("addr"));
             }
-            fields(perf.optJSONArray("fields"));return;
+            fields(perf.optJSONArray("fields"));break;
         }
-        toggle(editor,block.optString("title"),block.optInt("on_addr"));
+        int on=block.optInt("on_addr"),accent=Color.parseColor(block.optString("accent"));
+        String title=block.optString("title");
+        TextView chip=text(chain,new String[]{"FX","CP","OD","AMP","MOD","DLY","REV"}[index],12,DIM);
+        chip.setPadding(0,0,0,0);chip.setGravity(Gravity.CENTER);chip.setMinHeight(dp(48));
+        chip.setContentDescription(title);
+        LinearLayout panel=editor;
+        chip.setOnClickListener(v->((ScrollView)rack.getParent()).smoothScrollTo(0,panel.getTop()));
+        LinearLayout head=group(editor,true);
+        TextView label=text(head,title,19,PAPER);
+        label.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+        Switch sw=new Switch(this);sw.setMinHeight(dp(48));sw.setContentDescription(title);
+        sw.setChecked(raw[on]!=0);head.addView(sw);
+        Runnable paint=()->{
+            int c=sw.isChecked()?accent:DIM;
+            chip.setTextColor(c);label.setTextColor(c);
+            sw.setThumbTintList(android.content.res.ColorStateList.valueOf(c));
+            sw.setTrackTintList(android.content.res.ColorStateList.valueOf((c&0xffffff)|0x55000000));
+        };
+        paint.run();sw.setOnCheckedChangeListener((v,enabled)->{change(on,enabled?1:0);paint.run();});
+        label.setOnClickListener(v->sw.toggle());
         int addr=block.optInt("type_addr");
         JSONArray types=block.optJSONArray("types");
         String[] labels=new String[types.length()];
@@ -294,7 +318,79 @@ public final class Studio extends Activity {
         JSONObject type=types.optJSONObject(raw[addr]);
         action(group(editor,true),type==null?"Выбери модель":labels[raw[addr]]+"  ▾",()->
             new AlertDialog.Builder(this).setTitle("Модель").setItems(labels,(d,i)->{change(addr,i);render();}).show());
-        if(type!=null)fields(type.optJSONArray("fields"));
+        if(type!=null){
+            JSONArray params=type.optJSONArray("fields");
+            LinearLayout row=null;
+            int cols=getResources().getConfiguration().screenWidthDp>=600?6:3;
+            for(int k=0;k<params.length();k++){
+                if(k%cols==0)row=group(editor,true);
+                JSONObject f=params.optJSONObject(k);
+                Dial dial=new Dial(f,accent);
+                row.addView(dial,new LinearLayout.LayoutParams(0,dp(122),1));
+            }
+        }
+        }
+        editor=rack;
+    }
+
+    final class Dial extends View {
+        final JSONObject field;
+        final int addr,lo,hi,color;
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        float start;
+        int initial;
+        boolean moved;
+        Dial(JSONObject f,int accent){
+            super(Studio.this);field=f;color=accent;addr=f.optInt("addr");
+            lo=f.optInt("min");hi=f.optInt("max");setClickable(true);setFocusable(true);
+            describe();
+        }
+        void describe(){setContentDescription(field.optString("label")+" "+format(field,raw[addr]));}
+        void update(int n){
+            int value=Math.max(lo,Math.min(hi,n));
+            if(value!=raw[addr]){change(addr,value);describe();invalidate();}
+        }
+        @Override public boolean onTouchEvent(MotionEvent e){
+            switch(e.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    start=e.getY();initial=raw[addr];moved=false;break;
+                case MotionEvent.ACTION_MOVE:
+                    float dy=start-e.getY();
+                    if(Math.abs(dy)>dp(4))moved=true;
+                    if(moved)update(initial+Math.round(dy*(hi-lo)/dp(180)));break;
+                case MotionEvent.ACTION_UP:if(!moved)performClick();break;
+            }
+            return true;
+        }
+        @Override public boolean performClick(){
+            super.performClick();
+            NumberPicker picker=new NumberPicker(Studio.this);
+            picker.setMinValue(lo);picker.setMaxValue(hi);picker.setValue(raw[addr]);
+            picker.setWrapSelectorWheel(false);
+            new AlertDialog.Builder(Studio.this).setTitle(field.optString("label")).setView(picker)
+                .setNegativeButton("Отмена",null).setPositiveButton("Применить",(d,i)->{picker.clearFocus();update(picker.getValue());}).show();
+            return true;
+        }
+        void caption(Canvas c,String s,int y,int size,int tint){
+            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(tint);
+            p.setTextSize(dp(size));p.setTextScaleX(1);
+            p.setTextScaleX(Math.min(1,(getWidth()-dp(4))/Math.max(1,p.measureText(s))));
+            c.drawText(s,0,dp(y),p);
+        }
+        @Override protected void onDraw(Canvas c){
+            c.translate(getWidth()/2f,dp(52));
+            float r=Math.min(dp(32),getWidth()*.38f);
+            float sweep=270f*Math.max(0,Math.min(1,(raw[addr]-lo)/(float)Math.max(1,hi-lo)));
+            p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeWidth(dp(3));
+            p.setColor(0xff41474c);c.drawArc(-r,-r,r,r,135,270,false,p);
+            p.setColor(color);c.drawArc(-r,-r,r,r,135,sweep,false,p);
+            p.setStyle(Paint.Style.FILL);p.setColor(0xff0f1113);c.drawCircle(0,0,r-dp(4),p);
+            p.setColor(0xff34393e);c.drawCircle(0,0,r-dp(6),p);
+            c.save();c.rotate(225+sweep);p.setColor(PAPER);c.drawLine(0,-r+dp(9),0,-r+dp(18),p);c.restore();
+            caption(c,format(field,raw[addr]),40,16,color);
+            caption(c,field.optString("label"),60,13,DIM);
+        }
     }
 
     @Override public void onCreate(Bundle state){
@@ -310,6 +406,19 @@ public final class Studio extends Activity {
             schema=new JSONObject(scanner.useDelimiter("\\A").next());
         }catch(Exception e){throw new IllegalStateException(e);}
         raw=get("draft");
+        if(raw==null){
+            demo=true;raw=new byte[128];
+            JSONArray fx=schema.optJSONArray("effects");
+            for(int i=0;i<fx.length();i++){
+                JSONObject b=fx.optJSONObject(i);
+                raw[b.optInt("on_addr")]=(byte)(i==1 || i==3 || i==5?1:0);
+                JSONArray args=b.optJSONArray("types").optJSONObject(0).optJSONArray("fields");
+                for(int j=0;j<args.length();j++){
+                    JSONObject f=args.optJSONObject(j);
+                    raw[f.optInt("addr")]=(byte)(f.optInt("max")*(j+2)/(j+4));
+                }
+            }
+        }
         LinearLayout root=group(null,false);
         root.setBackgroundColor(INK);
         root.setOnApplyWindowInsetsListener((v,in)->{
@@ -317,11 +426,11 @@ public final class Studio extends Activity {
             return in;
         });
         LinearLayout top=group(root,true);
-        text(top,"ME-25 Studio",20,PAPER);
+        text(top,"ME-25 Studio",24,PAPER).setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
         live=new Switch(this);live.setText("Live  ");live.setMinHeight(dp(48));top.addView(live);
         live.setOnCheckedChangeListener((v,on)->{
             handler.removeCallbacks(preview);
-            if(on && (raw==null || !connected || busy)){v.setChecked(false);note("Сначала подключи USB и прочитай патч");}
+            if(on && (demo || raw==null || !connected || busy)){v.setChecked(false);note("Сначала подключи USB и прочитай патч");}
             else if(on)send(120);
         });
         status=text(root,"ME-25 · без подключения",14,DIM);
@@ -335,7 +444,8 @@ public final class Studio extends Activity {
         LinearLayout local=group(root,true);
         action(local,"Библиотека",this::library);action(local,"На телефон",this::localSave);
         LinearLayout foot=group(root,true);
-        action(foot,"Слушать TEMP",()->send(120)).setTextColor(ORANGE);
+        Button listen=action(foot,"Слушать TEMP",()->send(120));
+        listen.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ORANGE));listen.setTextColor(INK);
         action(foot,"Записать в USER",()->slots(true));
         setContentView(root);render();
     }
